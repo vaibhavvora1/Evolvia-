@@ -5,7 +5,7 @@ import DarkBand from '../components/UI/DarkBand';
 import usePageMeta from '../hooks/usePageMeta';
 import useFormSubmit from '../hooks/useFormSubmit';
 import { jobs } from '../data/careers';
-import { CONTACT_EMAIL } from '../config/contact';
+import { COMPANY_NAME, CONTACT_EMAIL, WEB3FORMS_ACCESS_KEY } from '../config/contact';
 import { isCloudinaryConfigured } from '../config/cloudinary';
 import { uploadResume } from '../utils/uploadResume';
 import NotFound from './NotFound';
@@ -294,6 +294,11 @@ export default function ApplyForm() {
       return;
     }
 
+    if (!WEB3FORMS_ACCESS_KEY) {
+      setSubmitError('Application submission is not configured yet. Please email us directly.');
+      return;
+    }
+
     if (!isCloudinaryConfigured) {
       return;
     }
@@ -357,8 +362,8 @@ export default function ApplyForm() {
     setIsSubmitting(true);
     try {
       await submitForm({
-        subject: `${MAIL_SENDER_NAME} | New Job Application: ${job.position}`,
-        fromName: MAIL_SENDER_NAME,
+        subject: `${COMPANY_NAME} | New Job Application: ${job.position}`,
+        fromName: COMPANY_NAME,
         replyTo: formData.email.trim(),
         fields: {
           'Position Applied': job.position,

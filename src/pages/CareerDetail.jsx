@@ -7,6 +7,7 @@ import Card from '../components/UI/Card';
 import Img from '../components/UI/Img';
 import NotFound from './NotFound';
 import usePageMeta from '../hooks/usePageMeta';
+import { prefetchChunk } from '../utils/prefetch';
 import {
   buildBreadcrumbSchema,
   buildCanonicalUrl,
