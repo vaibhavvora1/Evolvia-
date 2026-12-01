@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import PageHeader from '../components/UI/PageHeader';
 import DarkBand from '../components/UI/DarkBand';
+import TurnstileWidget from '../components/UI/TurnstileWidget';
 import usePageMeta from '../hooks/usePageMeta';
 import useFormSubmit from '../hooks/useFormSubmit';
 import { CONTACT_EMAIL, ADDRESS, COMPANY_NAME, TAGLINE } from '../config/contact';
@@ -43,11 +44,13 @@ export default function Contact() {
 
   const submitForm = useFormSubmit();
   const [formData, setFormData] = useState(INITIAL_FORM);
+  const [captchaToken, setCaptchaToken] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const lockRef = useRef(false);
+  const turnstileRef = useRef(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -80,6 +83,10 @@ export default function Contact() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (lockRef.current || isSubmitting) return;
+    if (!captchaToken) {
+      setSubmitError('Complete the security check before sending your message.');
+      return;
+    }
 
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -93,6 +100,8 @@ export default function Contact() {
 
     try {
       await submitForm({
+        formType: 'contact',
+        captchaToken,
         subject: `New Project Inquiry: ${formData.projectScope} — ${formData.name}`,
         fromName: formData.name,
         replyTo: formData.email,
@@ -104,9 +113,13 @@ export default function Contact() {
           Message: formData.message,
         },
       });
+      turnstileRef.current?.reset();
+      setCaptchaToken('');
       setSubmitted(true);
       setFormData(INITIAL_FORM);
     } catch (err) {
+      turnstileRef.current?.reset();
+      setCaptchaToken('');
       setSubmitError(err.message || 'Submission failed. Please email us directly.');
     } finally {
       setIsSubmitting(false);
@@ -279,10 +292,16 @@ export default function Contact() {
                     )}
                   </div>
 
+                  <TurnstileWidget
+                    ref={turnstileRef}
+                    action="contact"
+                    onTokenChange={setCaptchaToken}
+                  />
+
                   <button
                     type="submit"
                     className="btn btn-submit contact-submit-btn"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !captchaToken}
                   >
                     {isSubmitting ? 'Sending Transmission...' : 'Build with Us →'}
                   </button>

@@ -31,6 +31,7 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Start the local development server. |
 | `npm run lint` | Run Oxlint. |
+| `npm run test:worker` | Test Worker validation and provider forwarding with mocked services. |
 | `npm run build` | Create the production site in `dist/`. |
 | `npm run preview` | Serve the production build locally after building. |
 | `npm run sitemap` | Regenerate `public/sitemap.xml` from route and content data. |
@@ -54,6 +55,7 @@ src/
   lib/                    Central GSAP registration
   pages/                  Route-level pages and their styles
   utils/                  Route prefetching and resume upload
+worker/                   Cloudflare Worker API and focused tests
 public/                   Images, hero video, manifest, robots, and sitemap
 scripts/                  Sitemap generation and optional image optimization
 ```
@@ -90,24 +92,51 @@ animations and the hero video also respect reduced motion.
 
 ## Forms and environment configuration
 
-Contact and career applications submit through Web3Forms. Career applications
-upload a PDF resume to Cloudinary first, then include its URL in the Web3Forms
+The Contact and job application forms submit to the same-origin Cloudflare
+Worker endpoint at `/api/submit`. The Worker verifies the Turnstile token with
+Cloudflare before forwarding the validated fields to Web3Forms. The Web3Forms
+recipient remains configured in its dashboard. Career applications upload a
+PDF resume to Cloudinary first, then include its secure URL in the Web3Forms
 submission. The site does not send an automatic thank-you email to applicants.
-Configure the Web3Forms recipient in its dashboard.
 
-Copy `.env.example` to `.env` locally, or add the same variables in the Vercel
-project settings:
+Copy `.env.example` to `.env` locally. The Turnstile site key is public and
+belongs in the Vite environment; the Turnstile secret and existing Web3Forms
+access key belong only in Cloudflare Worker secrets.
 
 | Variable | Used for |
 | --- | --- |
-| `VITE_WEB3FORMS_ACCESS_KEY` | Contact and career form submissions. |
+| `VITE_TURNSTILE_SITE_KEY` | Browser-rendered Turnstile widget. |
 | `VITE_CLOUDINARY_CLOUD_NAME` | Career resume uploads. |
 | `VITE_CLOUDINARY_UPLOAD_PRESET` | The unsigned Cloudinary resume upload preset. |
 
-Obtain the access key from Web3Forms and the cloud name and unsigned upload
-preset from Cloudinary. These `VITE_` values are included in browser code; use
-only public client-side configuration. Never put private API secrets in them.
-The Cloudinary preset should be configured for the resume upload flow.
+Configure these Worker secrets without committing their values:
+
+```sh
+npx wrangler secret put TURNSTILE_SECRET
+npx wrangler secret put WEB3FORMS_ACCESS_KEY
+```
+
+Use the existing Turnstile secret and Web3Forms access key for those prompts.
+The Cloudinary preset should remain configured for unsigned resume uploads.
+The existing `vercel.json` is preserved, but production form submissions now
+require the site to be served by this Worker or to route `/api/*` to it.
+
+For local form development, put `TURNSTILE_SECRET` and
+`WEB3FORMS_ACCESS_KEY` in the ignored `.dev.vars` file, start the Worker with
+`npm run build` once so Wrangler has a `dist/` directory, then run
+`npx wrangler dev --port 8787` and `npm run dev` in separate terminals. Vite
+proxies `/api/*` to the local Worker. The Turnstile widget must allow the local
+hostname when using a production site key.
+
+Deploy the built SPA and Worker with:
+
+```sh
+npm run build
+npx wrangler deploy
+```
+
+The Wrangler configuration serves `dist/` as static assets, keeps React Router
+SPA fallback behavior, and routes `/api/*` through the Worker.
 
 ## Common content changes
 

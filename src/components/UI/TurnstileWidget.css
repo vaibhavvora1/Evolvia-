@@ -1,0 +1,82 @@
+.turnstile-widget {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  margin: 20px 0;
+}
+
+.turnstile-widget-frame {
+  min-height: 65px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.turnstile-widget-message {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.turnstile-widget-message[data-state='verified'] {
+  color: var(--black);
+}
+
+.turnstile-widget-message[data-state='error'],
+.turnstile-widget-message[data-state='expired'] {
+  color: var(--black);
+}
+
+.turnstile-widget-message[data-state='loading']::before {
+  display: inline-block;
+  width: 0.72rem;
+  height: 0.72rem;
+  margin-right: 0.45rem;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--black);
+  border-radius: 50%;
+  content: '';
+  vertical-align: -0.1rem;
+  animation: turnstile-spin 0.75s linear infinite;
+}
+
+@keyframes turnstile-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.turnstile-widget-retry {
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--black);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.turnstile-widget-retry:hover,
+.turnstile-widget-retry:focus-visible {
+  background: var(--green-soft);
+}
+
+.turnstile-widget-retry:focus-visible {
+  outline: 2px solid var(--black);
+  outline-offset: 2px;
+}
+
+@media (max-width: 360px) {
+  .turnstile-widget-frame {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turnstile-widget-message[data-state='loading']::before {
+    animation: none;
+  }
+}

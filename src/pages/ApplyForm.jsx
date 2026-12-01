@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import PageHeader from '../components/UI/PageHeader';
 import DarkBand from '../components/UI/DarkBand';
+import TurnstileWidget from '../components/UI/TurnstileWidget';
 import usePageMeta from '../hooks/usePageMeta';
 import useFormSubmit from '../hooks/useFormSubmit';
 import { jobs } from '../data/careers';
-import { COMPANY_NAME, CONTACT_EMAIL, WEB3FORMS_ACCESS_KEY } from '../config/contact';
+import { COMPANY_NAME, CONTACT_EMAIL } from '../config/contact';
 import { isCloudinaryConfigured } from '../config/cloudinary';
 import { uploadResume } from '../utils/uploadResume';
 import NotFound from './NotFound';
@@ -73,6 +74,7 @@ export default function ApplyForm() {
     botcheck: '',
   });
 
+  const [captchaToken, setCaptchaToken] = useState('');
   const [resumeFile, setResumeFile] = useState(null);
   const [uploadedResume, setUploadedResume] = useState(null); // { file, url }
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -83,8 +85,8 @@ export default function ApplyForm() {
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  const formRef = useRef(null);
   const uploadRef = useRef(null);
+  const submissionLockRef = useRef(false);
   const fullNameRef = useRef(null);
   const emailRef = useRef(null);
   const phoneRef = useRef(null);
@@ -95,6 +97,7 @@ export default function ApplyForm() {
   const resumeRef = useRef(null);
   const aboutRef = useRef(null);
   const consentRef = useRef(null);
+  const turnstileRef = useRef(null);
 
   // Cancel any in-flight upload when the page unmounts.
   useEffect(() => {
@@ -288,14 +291,14 @@ export default function ApplyForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || submissionLockRef.current) return;
 
     if (formData.botcheck) {
       return;
     }
 
-    if (!WEB3FORMS_ACCESS_KEY) {
-      setSubmitError('Application submission is not configured yet. Please email us directly.');
+    if (!captchaToken) {
+      setSubmitError('Complete the security check before submitting your application.');
       return;
     }
 
@@ -333,6 +336,7 @@ export default function ApplyForm() {
       return;
     }
 
+    submissionLockRef.current = true;
     setSubmitError('');
 
     // Step 1: upload the PDF to Cloudinary (skipped if this exact file was already uploaded).
@@ -354,6 +358,7 @@ export default function ApplyForm() {
       } finally {
         uploadRef.current = null;
         setIsUploading(false);
+        if (!resumeUrl) submissionLockRef.current = false;
       }
     }
 
@@ -362,6 +367,8 @@ export default function ApplyForm() {
     setIsSubmitting(true);
     try {
       await submitForm({
+        formType: 'job_application',
+        captchaToken,
         subject: `${COMPANY_NAME} | New Job Application: ${job.position}`,
         fromName: COMPANY_NAME,
         replyTo: formData.email.trim(),
@@ -385,19 +392,25 @@ export default function ApplyForm() {
         botcheck: !!formData.botcheck,
       });
 
+      turnstileRef.current?.reset();
+      setCaptchaToken('');
       setSubmitted(true);
     } catch (err) {
+      turnstileRef.current?.reset();
+      setCaptchaToken('');
       setSubmitError(
         err.message || 'We could not submit your application. Please try again or email us directly.'
       );
     } finally {
       setIsSubmitting(false);
+      submissionLockRef.current = false;
     }
   };
 
   const handleRetry = () => {
     setSubmitError('');
-    formRef.current?.requestSubmit();
+    turnstileRef.current?.reset();
+    setCaptchaToken('');
   };
 
   let submitLabel = 'Submit Application';
@@ -435,7 +448,7 @@ export default function ApplyForm() {
                 </Link>
               </div>
             ) : (
-              <form ref={formRef} onSubmit={handleSubmit} noValidate className="apply-form">
+              <form onSubmit={handleSubmit} noValidate className="apply-form">
                 {!isCloudinaryConfigured && (
                   <div className="apply-error-banner" role="alert">
                     <p>Resume upload is not configured, please email us instead.</p>
@@ -827,12 +840,18 @@ export default function ApplyForm() {
                     )}
                   </div>
 
+                  <TurnstileWidget
+                    ref={turnstileRef}
+                    action="job_application"
+                    onTokenChange={setCaptchaToken}
+                  />
+
                   {/* Submit button: dark button with green hover */}
                   <div className="apply-submit-wrap">
                     <button
                       type="submit"
                       className="btn btn-submit apply-submit-btn"
-                      disabled={busy || !isCloudinaryConfigured}
+                      disabled={busy || !isCloudinaryConfigured || !captchaToken}
                     >
                       {submitLabel}
                     </button>
